@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#21151f">
+<title>RAASTA FM — Bus Driver YouTube Music</title>
+<style>
+:root{
+  --cream:#fff3d5;--ink:#21151f;--orange:#ef5428;--gold:#d7aa5b;--panel:#1a1219;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#120c12}
+body{
+  height:100dvh;width:100vw;display:grid;place-items:stretch;padding:0;
+  font-family:Arial,Helvetica,sans-serif;color:var(--cream);overflow:hidden
+}
+button{font:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #fff1c7;outline-offset:3px}
+
+.player{
+  width:100vw;
+  height:100dvh;
+  border-radius:0;
+  overflow:hidden;
+  background:#21151f;
+  box-shadow:none;
+  position:relative;
+  display:flex;flex-direction:column;
+}
+
+.visual{
+  position:relative;
+  aspect-ratio:16/10;
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
+  background:#9d405d;
+}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform}
+.visual:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 35%,transparent 35%,#120b1530 100%),
+    repeating-linear-gradient(0deg,#fff0 0,#fff0 2px,#140c1807 3px,#140c1807 4px);
+  mix-blend-mode:soft-light;
+}
+.grain{
+  position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.brand{
+  position:absolute;left:5.5%;top:5%;z-index:10;
+  font:900 clamp(9px,1vw,11px)/1 monospace;letter-spacing:.23em;color:#ffecc4;
+  display:flex;align-items:center;gap:8px
+}
+.brand .dot{width:6px;height:6px;border-radius:50%;background:#ef5428;box-shadow:0 0 0 0 #ef542870;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 #ef542870}
+  70%{box-shadow:0 0 0 8px #ef542800}
+  100%{box-shadow:0 0 0 0 #ef542800}
+}
+.title{
+  position:absolute;left:5%;top:8%;z-index:9;
+  color:#fff5da;font-family:"Noto Sans Devanagari","Mangal",Arial,sans-serif;
+  font-weight:1000;font-size:clamp(40px,8.7vw,132px);line-height:.84;
+  letter-spacing:-.08em;
+  text-shadow:7px 8px 0 #3b2035;
+  user-select:none
+}
+.meta{
+  position:absolute;right:5%;top:6%;z-index:10;text-align:right;
+  font:800 10px/1.8 monospace;letter-spacing:.08em;color:#ffecc4
+}
+.meta b{color:#fff7df;font-size:11px;transition:opacity .25s ease}
+.meta b.swap{opacity:0}
+
+.track{
+  position:absolute;z-index:12;left:5%;right:5%;bottom:3.5%;
+  display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;
+  padding:12px 15px;border-radius:14px;
+  background:linear-gradient(90deg,#130e15ed,#1a111be6);
+  border:1px solid #fff2;
+  box-shadow:0 15px 35px #0005;
+  backdrop-filter:blur(10px)
+}
+.art{
+  width:48px;height:48px;border-radius:8px;overflow:hidden;background:#c4513b;
+  display:grid;place-items:center;font-size:21px;box-shadow:inset 0 0 0 1px #fff2;
+  position:relative;flex-shrink:0
+}
+.art .spin{animation:spin 6s linear infinite}
+.art.paused .spin{animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.info{min-width:0}
+.info strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s ease}
+.info small{display:block;margin-top:4px;color:#aa9b8e;font:10px monospace}
+.controls{display:flex;align-items:center;gap:8px}
+.icon{
+  width:34px;height:34px;border:0;border-radius:50%;background:#ffffff10;color:#fff4dc;
+  display:grid;place-items:center;cursor:pointer;transition:background .18s ease,transform .12s ease;
+}
+.icon:hover{background:#ffffff1d}
+.icon:active{transform:scale(.88)}
+.icon.volume{font-size:14px}
+.icon.play{width:44px;height:44px;background:#fff2d3;color:#21151f;font-size:17px;box-shadow:0 6px 18px #f4c96c55}
+.icon.play:hover{background:#fff9e6;transform:scale(1.06)}
+.icon.play:active{transform:scale(.92)}
+.icon[disabled]{opacity:.35;cursor:not-allowed}
+.icon svg{width:15px;height:15px;pointer-events:none}
+.icon.play svg{width:17px;height:17px}
+
+.progress{
+  position:absolute;left:15px;right:15px;bottom:5px;height:3px;background:#ffffff22;border-radius:9px;overflow:hidden;cursor:pointer
+}
+.progress i{display:block;width:0%;height:100%;background:linear-gradient(90deg,#f4c96c,#ef5428);border-radius:9px;transition:width .25s linear}
+.progress:hover{height:5px;bottom:4px}
+
+/* animated landscape — seamless duplicate-tile scroll, no jump */
+#scene .cloud{animation:seamless 52s linear infinite}
+#scene .far{animation:seamless 36s linear infinite}
+#scene .mid{animation:seamless 22s linear infinite}
+#scene .near{animation:seamless 9s linear infinite}
+#scene .bird{animation:seamless 30s linear infinite}
+#scene .bus{transform-box:fill-box;transform-origin:center bottom;animation:suspension .78s ease-in-out infinite alternate}
+#scene .wheel{transform-box:fill-box;transform-origin:center;animation:wheel .78s linear infinite}
+#scene .dust{animation:dust 1.8s ease-out infinite}
+#scene .sun{animation:glow 5s ease-in-out infinite}
+#scene.paused *{animation-play-state:paused!important}
+@keyframes seamless{from{transform:translate3d(0,0,0)}to{transform:translate3d(-1200px,0,0)}}
+@keyframes suspension{from{transform:translate(370px,398px) translateY(0)}to{transform:translate(370px,398px) translateY(-2px)}}
+@keyframes wheel{to{transform:rotate(360deg)}}
+@keyframes glow{0%,100%{opacity:1}50%{opacity:.82}}
+@keyframes dust{
+  0%{transform:translate(0,0) scale(.25);opacity:0}
+  30%{opacity:.35}
+  100%{transform:translate(-90px,35px) scale(1.35);opacity:0}
+}
+
+/* small translucent YouTube preview — positioned just above the track info */
+.dock{
+  position:absolute;
+  left:160px;
+  right:auto;
+  top:auto;
+  bottom:calc(3.5% + 88px);
+  width:105px;
+  min-width:105px;
+  height:58px;
+  z-index:20;
+  border-radius:8px;
+  overflow:hidden;
+  background:transparent;
+  border:1px solid #ffffff12;
+  box-shadow:0 6px 16px #0002;
+  pointer-events:none;
+  opacity:.30;
+  backdrop-filter:blur(2px);
+}
+.youtube-wrap{
+  width:100%;
+  height:58px;
+  background:transparent;
+}
+#youtube-player,
+#youtube-player iframe{
+  display:block;
+  width:100%;
+  height:100%;
+  border:0;
+  background:transparent;
+}
+.track{
+  bottom:3.5%;
+}
+@media(max-width:700px){
+  .dock{
+    left:82px;
+    right:auto;
+    top:auto;
+    bottom:calc(2.5% + 76px);
+    width:90px;
+    min-width:90px;
+    height:50px;
+    opacity:.28;
+  }
+  .youtube-wrap{
+    height:50px;
+  }
+}
+@media(max-height:500px){
+  .dock{
+    width:150px;
+    bottom:2%;
+  }
+  .track{bottom:calc(2% + 170px)}
+}
+
+.open-spotify{
+  position:absolute;right:14px;top:14px;z-index:13;
+  width:26px;height:26px;border-radius:50%;background:#1ed76022;
+  display:grid;place-items:center;color:#1ed760;text-decoration:none;
+  transition:background .18s ease,transform .12s ease
+}
+.open-spotify:hover{background:#1ed76040;transform:scale(1.08)}
+.open-spotify svg{width:15px;height:15px}
+
+@media(max-width:700px){
+  .title{font-size:clamp(40px,15vw,92px);top:8%}
+  .meta{top:5%;font-size:8px}
+  .track{left:3%;right:3%;bottom:2.5%;grid-template-columns:42px 1fr auto;gap:10px;padding:9px 10px}
+  .art{width:42px;height:42px}
+  .dock{display:none}
+}
+@media(max-width:420px){
+  .controls{gap:4px}
+  .icon{width:30px;height:30px}
+  .icon.play{width:40px;height:40px}
+}
+@media(max-height:500px){
+  .title{display:none}
+  .brand{top:3%}
+  .meta{top:3%}
+  .dock{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #scene *,.progress i{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main class="player" aria-label="RAASTA FM animated bus music player">
+  <section class="visual">
+    <svg id="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-label="Animated Indian road bus scene" role="img">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop offset="0" stop-color="#7f3158"/><stop offset="1" stop-color="#e78076"/>
+        </linearGradient>
+        <linearGradient id="road" x2="0" y2="1">
+          <stop stop-color="#493440"/><stop offset="1" stop-color="#17131b"/>
+        </linearGradient>
+        <filter id="blur"><feGaussianBlur stdDeviation="7"/></filter>
+      </defs>
+
+      <rect width="1200" height="760" fill="url(#sky)"/>
+      <g class="cloud" fill="#f2a0a0" opacity=".42">
+        <g><path d="M30 125q48-38 95 0q54-34 110 5H10z"/><path d="M790 112q50-30 98 0q50-30 112 7H770z"/></g>
+        <g transform="translate(1200)"><path d="M30 125q48-38 95 0q54-34 110 5H10z"/><path d="M790 112q50-30 98 0q50-30 112 7H770z"/></g>
+      </g>
+
+      <g class="sun">
+        <circle cx="950" cy="158" r="72" fill="#f7ca6a"/>
+        <circle cx="950" cy="158" r="88" fill="#f7ca6a" opacity=".12" filter="url(#blur)"/>
+      </g>
+
+      <g class="far" fill="#6c3559">
+        <g>
+          <path d="M0 365L150 265l130 78 125-88 180 100 150-82 190 105 120-80 145 100v160H0z"/>
+          <path d="M0 410l110-82 90 48 100-72 130 80 120-70 150 80 130-60 160 80 110-65 110 75v170H0z" opacity=".65"/>
+        </g>
+        <g transform="translate(1200)">
+          <path d="M0 365L150 265l130 78 125-88 180 100 150-82 190 105 120-80 145 100v160H0z"/>
+          <path d="M0 410l110-82 90 48 100-72 130 80 120-70 150 80 130-60 160 80 110-65 110 75v170H0z" opacity=".65"/>
+        </g>
+      </g>
+
+      <rect y="475" width="1200" height="285" fill="#59394e"/>
+
+      <g class="mid" fill="#30483e">
+        <g>
+          <path d="M30 490q45-100 90 0zM220 495q55-130 110 0zM470 490q45-100 90 0zM740 500q55-140 110 0zM1020 490q50-120 100 0z"/>
+          <path d="M0 535h1200v35H0z" fill="#62744d"/>
+        </g>
+        <g transform="translate(1200)">
+          <path d="M30 490q45-100 90 0zM220 495q55-130 110 0zM470 490q45-100 90 0zM740 500q55-140 110 0zM1020 490q50-120 100 0z"/>
+          <path d="M0 535h1200v35H0z" fill="#62744d"/>
+        </g>
+      </g>
+
+      <path d="M0 570L1200 520v240H0z" fill="url(#road)"/>
+
+      <g class="near" fill="#d4ad60">
+        <g>
+          <rect x="20" y="662" width="105" height="12" rx="5"/><rect x="250" y="650" width="105" height="12" rx="5"/>
+          <rect x="480" y="638" width="105" height="12" rx="5"/><rect x="710" y="625" width="105" height="12" rx="5"/>
+          <rect x="940" y="612" width="105" height="12" rx="5"/>
+        </g>
+        <g transform="translate(1200)">
+          <rect x="20" y="662" width="105" height="12" rx="5"/><rect x="250" y="650" width="105" height="12" rx="5"/>
+          <rect x="480" y="638" width="105" height="12" rx="5"/><rect x="710" y="625" width="105" height="12" rx="5"/>
+          <rect x="940" y="612" width="105" height="12" rx="5"/>
+        </g>
+      </g>
+
+      <g class="mid">
+        <g>
+          <rect x="875" y="395" width="9" height="135" fill="#493529"/>
+          <rect x="825" y="375" width="160" height="52" rx="2" fill="#e5cc91"/>
+          <text id="signText" x="845" y="398" font-family="monospace" font-size="17" font-weight="800" fill="#39241d">JAIPUR 68 KM</text>
+        </g>
+        <g transform="translate(1200)">
+          <rect x="875" y="395" width="9" height="135" fill="#493529"/>
+          <rect x="825" y="375" width="160" height="52" rx="2" fill="#e5cc91"/>
+          <text x="845" y="398" font-family="monospace" font-size="17" font-weight="800" fill="#39241d">JAIPUR 68 KM</text>
+        </g>
+      </g>
+
+      <!-- contact shadow -->
+      <ellipse cx="475" cy="596" rx="205" ry="15" fill="#120d14" opacity=".45" filter="url(#blur)"/>
+      <ellipse cx="475" cy="591" rx="185" ry="7" fill="#120d14" opacity=".62"/>
+
+      <!-- bus -->
+      <g class="bus" transform="translate(370 398)">
+        <path d="M0 75Q5 25 45 20H380q50 4 72 52l15 96H0z" fill="#c44728" stroke="#24151a" stroke-width="7"/>
+        <path d="M12 93h448v33H12z" fill="#dfbb68"/>
+        <path d="M36 39h332l35 53H25z" fill="#252b31" stroke="#24151a" stroke-width="6"/>
+        <path d="M52 47h80v37H43zM142 47h82v37h-82zM234 47h76v37h-76zM320 49h48l25 35h-73z" fill="#668487"/>
+        <path d="M25 127h430v24H25z" fill="#8c3024"/>
+        <text x="40" y="146" font-family="monospace" font-size="15" font-weight="900" fill="#f7dfae">RAJASTHAN ROADWAYS</text>
+        <circle class="wheel" cx="105" cy="174" r="35" fill="#19161a" stroke="#765d4b" stroke-width="8"/>
+        <circle cx="105" cy="174" r="10" fill="#d3a75e"/>
+        <circle class="wheel" cx="365" cy="174" r="35" fill="#19161a" stroke="#765d4b" stroke-width="8"/>
+        <circle cx="365" cy="174" r="10" fill="#d3a75e"/>
+        <rect x="420" y="103" width="16" height="25" rx="5" fill="#f5c96d"/>
+        <rect x="-10" y="115" width="18" height="40" fill="#2b1b1e"/>
+        <text id="routeSign" x="165" y="115" font-family="Georgia" font-size="18" font-weight="900" fill="#fff0c8">DELHI → JAIPUR</text>
+      </g>
+
+      <g class="dust" fill="#d9c6a0">
+        <circle cx="380" cy="590" r="13"/><circle cx="340" cy="599" r="8"/>
+        <circle cx="300" cy="607" r="15"/><circle cx="250" cy="611" r="7"/>
+      </g>
+
+      <g class="bird" fill="#352034">
+        <g><path d="M1080 250q18-20 36 0q18-20 36 0q-20-8-36 9q-16-17-36-9z"/></g>
+        <g transform="translate(1200)"><path d="M1080 250q18-20 36 0q18-20 36 0q-20-8-36 9q-16-17-36-9z"/></g>
+      </g>
+    </svg>
+    <div class="grain"></div>
+
+    <div class="brand"><span class="dot"></span>BUS TRACKS • NON-STOP</div>
+    <div class="title" aria-hidden="true">बस<br>ड्राइवर</div>
+
+    <div class="meta" aria-live="polite">
+      <span>RAASTA FM</span><br>
+      <b id="route">DELHI → JAIPUR</b><br>
+      <span id="clock">06:12 AM</span>
+    </div>
+
+    <div class="track">
+      <div class="art" id="art" aria-hidden="true"><span class="spin">🚌</span></div>
+      <div class="info">
+        <strong id="trackName">Loading playlist…</strong>
+        <small id="trackMeta">OLD IS GOLD • BUS DRIVER MIX</small>
+      </div>
+      <div class="controls" aria-label="Player controls">
+        <button class="icon" id="back" aria-label="Previous track" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+        <button class="icon play" id="playPause" aria-label="Play">
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="icon" id="next" aria-label="Next track" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/></svg>
+        </button>
+        <button class="icon volume" id="motion" aria-label="Pause scene animation">🎞</button>
+      </div>
+      <div class="progress" id="progressBar" aria-label="Seek"><i id="progressFill"></i></div>
+    </div>
+
+    <a class="open-spotify" id="openSpotify" href="https://open.spotify.com/playlist/2rLJKnbktSK9wrnQ1nd8GA" target="_blank" rel="noopener" title="Open in Spotify for volume/queue control" aria-label="Open in Spotify">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.59 14.4a.62.62 0 0 1-.86.21c-2.35-1.44-5.3-1.76-8.79-.96a.62.62 0 1 1-.28-1.22c3.82-.87 7.1-.5 9.72 1.1.3.19.4.58.21.87Zm1.22-2.72a.78.78 0 0 1-1.08.26c-2.69-1.65-6.79-2.13-9.98-1.17a.78.78 0 1 1-.45-1.5c3.64-1.1 8.16-.56 11.25 1.33.37.23.49.72.26 1.08Zm.1-2.83c-3.23-1.92-8.56-2.1-11.64-1.16a.94.94 0 1 1-.55-1.8c3.54-1.07 9.4-.86 13.11 1.34a.94.94 0 0 1-.92 1.62Z"/></svg>
+    </a>
+  </section>
+
+  <section class="dock" aria-label="YouTube Music playlist player">
+    <div class="youtube-wrap">
+      <div id="youtube-player"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/*
+  RAASTA FM — YouTube Music playlist engine
+
+  Playlist supplied by user:
+  https://music.youtube.com/playlist?list=PLKjp8ErLdshI
+
+  YouTube's IFrame Player API is used for playback. The custom RAASTA FM
+  controls drive the YouTube player while the actual YouTube player remains
+  visible as the supported playback surface.
+*/
+
+const YOUTUBE_PLAYLIST_ID = "PLKjp8ErLdshI";
+
+const signs = [
+  ["DELHI → JAIPUR","JAIPUR 68 KM"],
+  ["ALWAR → JAIPUR","JAIPUR 41 KM"],
+  ["JAIPUR BYPASS","JAIPUR 12 KM"],
+  ["DELHI HIGHWAY","DELHI 96 KM"],
+  ["WINTER ROAD","AGRA 54 KM"]
+];
+
+let sceneRunning = true;
+let ytPlayer = null;
+let progressTimer = null;
+let playerReady = false;
+
+const scene = document.getElementById("scene");
+const motionBtn = document.getElementById("motion");
+const trackName = document.getElementById("trackName");
+const trackMeta = document.getElementById("trackMeta");
+const art = document.getElementById("art");
+const playBtn = document.getElementById("playPause");
+const backBtn = document.getElementById("back");
+const nextBtn = document.getElementById("next");
+const progressBar = document.getElementById("progressBar");
+const progressFill = document.getElementById("progressFill");
+
+function updateISTClock(){
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone:"Asia/Kolkata",
+    hour:"2-digit",
+    minute:"2-digit",
+    hour12:true
+  }).formatToParts(now);
+
+  const get = t => parts.find(p => p.type === t)?.value || "";
+  document.getElementById("clock").textContent =
+    `${get("hour")}:${get("minute")} ${get("dayPeriod").toUpperCase()}`;
+}
+
+function renderSigns(idx){
+  const [route, sign] = signs[idx % signs.length];
+  const routeEl = document.getElementById("route");
+  const signEl = document.getElementById("routeSign");
+  const postEl = document.getElementById("signText");
+
+  routeEl.classList.add("swap");
+
+  setTimeout(() => {
+    routeEl.textContent = route;
+    signEl.textContent = route;
+    postEl.textContent = sign;
+    routeEl.classList.remove("swap");
+  }, 180);
+}
+
+function setSceneMotion(paused){
+  sceneRunning = !paused;
+  scene.classList.toggle("paused", paused);
+  motionBtn.style.opacity = paused ? .55 : 1;
+  motionBtn.setAttribute(
+    "aria-label",
+    paused ? "Resume scene animation" : "Pause scene animation"
+  );
+}
+
+function setPlayingUI(isPlaying){
+  const icon = document.getElementById("playIcon");
+
+  if(icon){
+    icon.innerHTML = isPlaying
+      ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
+  }
+
+  playBtn.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+  art.classList.toggle("paused", !isPlaying);
+  setSceneMotion(!isPlaying);
+}
+
+function updateTrackInfo(){
+  if(!ytPlayer || !playerReady) return;
+
+  const data = ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+  if(!data) return;
+
+  const title = data.title || "YouTube Music";
+  const author = data.author || "YouTube";
+
+  trackName.textContent = title;
+  trackMeta.textContent = author.toUpperCase() + " • YOUTUBE MUSIC";
+}
+
+function startProgressLoop(){
+  clearInterval(progressTimer);
+
+  progressTimer = setInterval(() => {
+    if(!ytPlayer || !playerReady) return;
+
+    const duration = ytPlayer.getDuration();
+    const current = ytPlayer.getCurrentTime();
+
+    if(duration > 0){
+      progressFill.style.width =
+        Math.min(100, Math.max(0, current / duration * 100)) + "%";
+    }
+  }, 500);
+}
+
+function stopProgressLoop(){
+  clearInterval(progressTimer);
+  progressTimer = null;
+}
+
+/* YouTube API callback */
+window.onYouTubeIframeAPIReady = function(){
+  ytPlayer = new YT.Player("youtube-player", {
+    width: "100%",
+    height: "100%",
+    playerVars: {
+      listType: "playlist",
+      list: YOUTUBE_PLAYLIST_ID,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1,
+      controls: 1,
+      iv_load_policy: 3
+    },
+    events: {
+      onReady: function(){
+        playerReady = true;
+
+        backBtn.removeAttribute("disabled");
+        nextBtn.removeAttribute("disabled");
+
+        trackName.textContent = "RAASTA FM • YouTube Music";
+        trackMeta.textContent = "PRESS PLAY TO START YOUR PLAYLIST";
+
+        updateTrackInfo();
+        startProgressLoop();
+      },
+
+      onStateChange: function(event){
+        if(event.data === YT.PlayerState.PLAYING){
+          setPlayingUI(true);
+          updateTrackInfo();
+          startProgressLoop();
+        }
+
+        if(event.data === YT.PlayerState.PAUSED){
+          setPlayingUI(false);
+        }
+
+        if(event.data === YT.PlayerState.ENDED){
+          // YouTube playlist normally advances automatically.
+          setPlayingUI(false);
+          setTimeout(updateTrackInfo, 300);
+        }
+
+        if(event.data === YT.PlayerState.CUED){
+          updateTrackInfo();
+        }
+      }
+    }
+  });
+};
+
+/* Load YouTube IFrame Player API */
+(function loadYouTubeAPI(){
+  const existing = document.querySelector(
+    'script[src="https://www.youtube.com/iframe_api"]'
+  );
+
+  if(existing) return;
+
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
+})();
+
+playBtn.addEventListener("click", () => {
+  if(!ytPlayer || !playerReady){
+    trackName.textContent = "Loading YouTube playlist…";
+    trackMeta.textContent = "PLEASE WAIT";
+    return;
+  }
+
+  const state = ytPlayer.getPlayerState();
+
+  if(state === YT.PlayerState.PLAYING){
+    ytPlayer.pauseVideo();
+  }else{
+    ytPlayer.playVideo();
+  }
+});
+
+nextBtn.addEventListener("click", () => {
+  if(!ytPlayer || !playerReady) return;
+
+  ytPlayer.nextVideo();
+  setTimeout(updateTrackInfo, 400);
+});
+
+backBtn.addEventListener("click", () => {
+  if(!ytPlayer || !playerReady) return;
+
+  ytPlayer.previousVideo();
+  setTimeout(updateTrackInfo, 400);
+});
+
+motionBtn.addEventListener("click", () => {
+  setSceneMotion(sceneRunning);
+});
+
+progressBar.addEventListener("click", e => {
+  if(!ytPlayer || !playerReady) return;
+
+  const duration = ytPlayer.getDuration();
+  if(!duration) return;
+
+  const rect = progressBar.getBoundingClientRect();
+  const ratio = Math.min(
+    1,
+    Math.max(0, (e.clientX - rect.left) / rect.width)
+  );
+
+  ytPlayer.seekTo(duration * ratio, true);
+  progressFill.style.width = (ratio * 100) + "%";
+});
+
+document.addEventListener("keydown", e => {
+  if(e.target && ["INPUT","TEXTAREA"].includes(e.target.tagName)) return;
+
+  if(e.code === "Space"){
+    e.preventDefault();
+    playBtn.click();
+  }
+
+  if(e.key === "ArrowRight") nextBtn.click();
+  if(e.key === "ArrowLeft") backBtn.click();
+  if(e.key.toLowerCase() === "m") motionBtn.click();
+});
+
+renderSigns(0);
+updateISTClock();
+setInterval(updateISTClock, 1000);
+setPlayingUI(false);
+</script>
+<script>
+"use strict";
+
+/*
+  Playback source: the supplied Spotify playlist.
+  Spotify owns the playlist queue; no sample/hardcoded tracks are used.
+*/
+const PLAYLIST_URI = "spotify:playlist:2rLJKnbktSK9wrnQ1nd8GA";
+
+/* road-sign labels shown per track index, purely visual flavour */
+const signs = [
+  ["DELHI → JAIPUR","JAIPUR 68 KM"],
+  ["ALWAR → JAIPUR","JAIPUR 41 KM"],
+  ["JAIPUR BYPASS","JAIPUR 12 KM"],
+  ["DELHI HIGHWAY","DELHI 96 KM"],
+  ["WINTER ROAD","AGRA 54 KM"]
+];
+
+let trackIndex = 0;
+let sceneRunning = true;
+let spotifyController = null;
+let currentDuration = 0;
+let seeking = false;
+let lastKnownUri = "";
+
+const scene = document.getElementById("scene");
+const motionBtn = document.getElementById("motion");
+const playBtn = document.getElementById("playPause");
+const playIcon = document.getElementById("playIcon");
+const backBtn = document.getElementById("back");
+const nextBtn = document.getElementById("next");
+const art = document.getElementById("art");
+const apiState = { set textContent(v){} }; // internal state sink, no visible dock label anymore
+const progressBar = document.getElementById("progressBar");
+const progressFill = document.getElementById("progressFill");
+
+const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
+const ICON_PAUSE = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+
+function updateISTClock(){
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true
+  }).formatToParts(now);
+  const get = t => parts.find(p => p.type === t)?.value || "";
+  document.getElementById("clock").textContent = `${get("hour")}:${get("minute")} ${get("dayPeriod").toUpperCase()}`;
+}
+
+function renderSigns(idx){
+  const [route, sign] = signs[idx % signs.length];
+  const routeEl = document.getElementById("route");
+  const signEl = document.getElementById("routeSign");
+  const postEl = document.getElementById("signText");
+  routeEl.classList.add("swap");
+  setTimeout(() => {
+    routeEl.textContent = route;
+    signEl.textContent = route;
+    postEl.textContent = sign;
+    routeEl.classList.remove("swap");
+  }, 180);
+}
+
+/*
+  Pulls the REAL track title + artist from Spotify's public oEmbed endpoint
+  (no auth required) whenever a new track actually starts playing — this
+  replaces any hardcoded song name with the live one.
+*/
+async function fetchRealTrackInfo(uri){
+  if(uri === lastKnownUri) return;
+  lastKnownUri = uri;
+  const trackEl = document.getElementById("trackName");
+  const metaEl = document.getElementById("trackMeta");
+  trackEl.classList.add("swap");
+  try{
+    const spotifyUrl = "https://open.spotify.com/track/" + uri.split(":").pop();
+    const res = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(spotifyUrl));
+    const data = await res.json();
+    // oEmbed title is typically "Song Name" with author_name as the artist
+    setTimeout(() => {
+      trackEl.textContent = data.title || "Now playing";
+      metaEl.textContent = (data.author_name ? data.author_name.toUpperCase() : "SPOTIFY") + " • LIVE";
+      trackEl.classList.remove("swap");
+    }, 150);
+  }catch(err){
+    setTimeout(() => {
+      trackEl.textContent = "Now playing";
+      metaEl.textContent = "SPOTIFY • LIVE";
+      trackEl.classList.remove("swap");
+    }, 150);
+  }
+}
+
+function setSceneMotion(paused){
+  sceneRunning = !paused;
+  scene.classList.toggle("paused", paused);
+  motionBtn.style.opacity = paused ? .55 : 1;
+  motionBtn.setAttribute("aria-label", paused ? "Resume scene animation" : "Pause scene animation");
+}
+
+function setPlayingUI(isPlaying){
+  playIcon.outerHTML = `<svg id="playIcon" viewBox="0 0 24 24" fill="currentColor">${isPlaying ? ICON_PAUSE : ICON_PLAY}</svg>`;
+  playBtn.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+  art.classList.toggle("paused", !isPlaying);
+  // scene follows playback so the bus only "drives" while music plays
+  setSceneMotion(!isPlaying);
+}
+
+function formatTime(ms){
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/* Spotify's official iFrame API drives the real embedded playlist player */
+window.onSpotifyIframeApiReady = function(IFrameAPI){
+  const element = document.getElementById("embed-iframe");
+  const options = {
+    width: 300,
+    height: 80,
+    uri: PLAYLIST_URI
+  };
+
+  IFrameAPI.createController(element, options, function(EmbedController){
+    spotifyController = EmbedController;
+    backBtn.setAttribute("disabled", "");
+    nextBtn.setAttribute("disabled", "");
+
+    EmbedController.addListener("ready", () => {
+      apiState.textContent = "ready";
+    });
+
+    EmbedController.addListener("playback_started", e => {
+      apiState.textContent = "playing";
+      setPlayingUI(true);
+      if(e && e.data && e.data.playingURI) fetchRealTrackInfo(e.data.playingURI);
+    });
+
+    EmbedController.addListener("playback_update", event => {
+      const { isPaused, isBuffering, position, duration, playingURI } = event.data || {};
+      currentDuration = duration || currentDuration;
+      apiState.textContent = isBuffering ? "buffering…" : (isPaused ? "paused" : "playing");
+      setPlayingUI(!isPaused);
+      if(playingURI) fetchRealTrackInfo(playingURI);
+      if(!seeking && currentDuration){
+        progressFill.style.width = Math.min(100, (position / currentDuration) * 100) + "%";
+      }
+    });
+  });
+};
+
+playBtn.addEventListener("click", () => {
+  if(!spotifyController){ apiState.textContent = "loading…"; return; }
+  spotifyController.togglePlay();
+});
+
+// Playlist navigation is owned by Spotify's embedded playlist queue.
+nextBtn.setAttribute("disabled", "");
+backBtn.setAttribute("disabled", "");
+
+motionBtn.addEventListener("click", () => setSceneMotion(sceneRunning));
+
+/* click-to-seek on the real Spotify track position */
+progressBar.addEventListener("click", e => {
+  if(!spotifyController || !currentDuration) return;
+  const rect = progressBar.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  seeking = true;
+  progressFill.style.width = (ratio * 100) + "%";
+  spotifyController.seek(Math.floor((ratio * currentDuration) / 1000));
+  setTimeout(() => seeking = false, 400);
+});
+
+document.addEventListener("keydown", e => {
+  if(e.target && ["INPUT","TEXTAREA"].includes(e.target.tagName)) return;
+  if(e.code === "Space"){ e.preventDefault(); playBtn.click(); }
+  if(e.key === "ArrowRight") nextBtn.click();
+  if(e.key === "ArrowLeft") backBtn.click();
+  if(e.key.toLowerCase() === "m") motionBtn.click();
+});
+
+renderSigns(0);
+updateISTClock();
+setInterval(updateISTClock, 1000);
+</script>
+</body>
+</html>
